@@ -1,5 +1,5 @@
 # Devops
-[![CI](https://github.com/Facuc123/Devops/actions/workflows/ci.yml/badge.svg)](https://github.com/Facuc123/Devops/actions/workflows/ci.yml)
+[![CI](https://github.com/lucianosicolo/Devops/actions/workflows/ci.yml/badge.svg)](https://github.com/lucianosicolo/Devops/actions/workflows/ci.yml)
 Trabajo práctico Devops - Universidad de Palermo - Integrantes: Facundo Canto y Luciano Sicolo
 ## Estrategia de versionado
 
@@ -32,13 +32,17 @@ flowchart TD
     F --> G[Merge a main]
     G --> H[Tag SemVer]
     H --> I[GitHub Actions Release]
-    I --> J[Imagen en Docker Hub]
+    I --> J[Imagen versionada en Docker Hub]
+    J --> K[Deploy Hook]
+    K --> L[Servicio live en Render]
 ```
 
 El workflow de integración continua ejecuta el análisis de código con Ruff,
 las pruebas automatizadas con Pytest y la construcción de la imagen Docker.
 Los controles obligatorios y la revisión de otro integrante impiden integrar
-cambios que no hayan sido verificados.
+cambios que no hayan sido verificados. El workflow de release valida que el tag
+tenga formato SemVer, publica una imagen etiquetada por versión y SHA, y activa
+el Deploy Hook de Render con la versión exacta recién publicada.
 
 ## API REST
 
@@ -70,9 +74,12 @@ Se utiliza una construcción multi-stage:
 2. La etapa `runtime` copia únicamente el entorno y el código necesarios.
 
 Las dependencias se copian antes que el código para aprovechar la caché de
-Docker cuando el archivo `requirements.txt` no cambia. Además, la aplicación
-se ejecuta con el usuario sin privilegios `appuser`, disminuyendo los riesgos
-de seguridad dentro del contenedor.
+Docker cuando el archivo `requirements.txt` no cambia. La instalación usa
+`--no-cache-dir` y `--no-compile`, y la dependencia de Uvicorn incluye solo el
+servidor necesario, sin extras opcionales. De esta manera se evitan la caché de
+pip, el bytecode y paquetes que no utiliza la API. Además, la aplicación se
+ejecuta con el usuario sin privilegios `appuser`, disminuyendo los riesgos de
+seguridad dentro del contenedor.
 
 El contenedor expone el puerto `8000` e incluye un `HEALTHCHECK` que consulta
 el endpoint `/health`.
@@ -85,6 +92,34 @@ docker compose up --build
 
 Después se puede acceder a la documentación en
 `http://localhost:8000/docs`.
+
+## Producción y release
+
+La publicación se realiza a partir de tags con formato `vMAJOR.MINOR.PATCH`.
+Por ejemplo:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+El workflow `Release` valida el tag, construye la imagen y publica dos
+referencias en Docker Hub: una con la versión y otra con el SHA del commit.
+Cuando la publicación termina, el job `deploy-render` invoca el Deploy Hook
+de Render indicando la imagen versionada, por lo que producción ejecuta
+exactamente el artefacto que se acaba de publicar.
+
+Para habilitar el pipeline se configuran los siguientes GitHub Secrets:
+
+- `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN` en el entorno `dockerhub`.
+- `RENDER_DEPLOY_HOOK_URL` en el entorno `production`.
+- `DOCKERHUB_USERNAME` también como secret del repositorio para que el job de
+  Render pueda construir la URL pública de la imagen.
+
+En Render, el servicio se crea a partir de la imagen pública de Docker Hub, usa
+`/health` como Health Check Path y mantiene `CHAOS_ENABLED=false` en
+producción. La disponibilidad se comprueba en `/health` y la documentación en
+`/docs`.
 
 ## Estrategia de ramas
 
@@ -166,7 +201,14 @@ El dashboard permite visualizar:
 - Solicitudes HTTP por minuto.
 - Latencia en percentiles p50 y p95.
 - Respuestas HTTP 4xx y 5xx.
+- Saturación mediante la memoria residente del proceso.
 - Logs centralizados de la API.
+
+El dashboard reproducible se encuentra en
+`observability/grafana-dashboard.json`. Al importarlo en Grafana se seleccionan
+las fuentes de datos de Prometheus y Loki. El panel de saturación utiliza la
+métrica estándar `process_resident_memory_bytes`, que permite observar el
+crecimiento del consumo de memoria de la API.
 
 Para validar el monitoreo se habilitó temporalmente el endpoint
 `POST /chaos/boom`. La falla controlada produjo respuestas HTTP 500 que fueron
@@ -175,5 +217,5 @@ el modo caos volvió a desactivarse.
 
 ![Dashboard de observabilidad](docs/evidencias/grafana-dashboard.png)
 
-Las credenciales de Grafana Cloud y Docker Hub se administran mediante variables
-de entorno y GitHub Secrets, y no se incluyen en el repositorio.
+Las credenciales de Grafana Cloud, Docker Hub y Render se administran mediante
+variables de entorno y GitHub Secrets, y no se incluyen en el repositorio.
