@@ -219,3 +219,8 @@ el modo caos volvió a desactivarse.
 
 Las credenciales de Grafana Cloud, Docker Hub y Render se administran mediante
 variables de entorno y GitHub Secrets, y no se incluyen en el repositorio.
+
+
+## Validación de integración continua
+
+Cada actualización del Pull Request ejecuta automáticamente los controles de calidad, las pruebas unitarias y la construcción de la imagen Docker.
