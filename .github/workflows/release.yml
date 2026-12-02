@@ -1,3 +1,4 @@
+
 name: Release
 
 on:
@@ -13,51 +14,20 @@ jobs:
     name: validate-tag
     runs-on: ubuntu-latest
     steps:
-      - name: validar versión SemVer
+      - name: Validar versión SemVer
         shell: bash
         run: |
           if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "El tag debe tener formato vMAJOR.MINOR.PATCH (por ejemplo, v1.2.0)."
+            echo "El tag debe tener formato vMAJOR.MINOR.PATCH."
             exit 1
           fi
 
   docker-release:
     name: docker-release
     needs: validate-tag
-    runs-on: ubuntu-latest
-    environment: dockerhub
-
-    steps:
-      - name: descargar repositorio
-        uses: actions/checkout@v5
-
-      - name: configurar Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: iniciar sesión en Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: generar etiquetas de la imagen
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ secrets.DOCKERHUB_USERNAME }}/dias-sin-incidentes
-          tags: |
-            type=ref,event=tag
-            type=sha,prefix=sha-
-
-      - name: construir y publicar imagen
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+    uses: ./.github/workflows/docker-build.yml
+    with:
+      publish: true
 
   deploy-render:
     name: deploy-render
@@ -66,7 +36,7 @@ jobs:
     environment: production
 
     steps:
-      - name: desplegar imagen versionada en Render
+      - name: Desplegar imagen versionada en Render
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
           IMAGE_URL: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/dias-sin-incidentes:${{ github.ref_name }}
