@@ -9,8 +9,21 @@ permissions:
   contents: read
 
 jobs:
+  validate-tag:
+    name: validate-tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: validar versión SemVer
+        shell: bash
+        run: |
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "El tag debe tener formato vMAJOR.MINOR.PATCH (por ejemplo, v1.2.0)."
+            exit 1
+          fi
+
   docker-release:
     name: docker-release
+    needs: validate-tag
     runs-on: ubuntu-latest
     environment: dockerhub
 
@@ -45,3 +58,25 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy-render:
+    name: deploy-render
+    needs: docker-release
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: desplegar imagen versionada en Render
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          IMAGE_URL: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/dias-sin-incidentes:${{ github.ref_name }}
+        shell: bash
+        run: |
+          test -n "${RENDER_DEPLOY_HOOK_URL}" || {
+            echo "Falta configurar el secret RENDER_DEPLOY_HOOK_URL."
+            exit 1
+          }
+          curl --fail --show-error --silent \
+            --retry 3 --retry-all-errors \
+            --get --data-urlencode "imgURL=${IMAGE_URL}" \
+            "${RENDER_DEPLOY_HOOK_URL}"
