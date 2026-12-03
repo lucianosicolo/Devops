@@ -273,3 +273,28 @@ El dashboard contempla las cuatro Golden Signals:
 - Saturación: consumo de memoria residente del proceso como indicador de utilización de recursos.
 
 También se validaron los logs estructurados en JSON y la generación de errores HTTP 500 mediante el endpoint de caos en el entorno local.
+
+## Mejoras finales - v1.2.3
+
+### Automatización de la versión
+
+APP_VERSION se obtiene automáticamente del tag SemVer
+durante la construcción de la imagen Docker.
+No requiere configuración manual en Render.
+
+### Monitoreo de producción
+
+Grafana Alloy recolecta métricas de la API local y de
+la aplicación desplegada en Render mediante HTTPS.
+
+Las cuatro Golden Signals del dashboard muestran
+exclusivamente métricas de producción:
+
+- Tráfico.
+- Latencia p50 y p95.
+- Errores HTTP 4xx y 5xx.
+- Consumo de memoria como indicador de saturación.
+
+Los logs centralizados corresponden al entorno local.
+Alloy se ejecuta localmente y utiliza Prometheus y Loki
+para enviar los datos a Grafana Cloud.
