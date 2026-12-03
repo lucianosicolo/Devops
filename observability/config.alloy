@@ -1,10 +1,15 @@
 prometheus.scrape "api" {
-  targets         = [{"__address__" = "api:8000"}]
+  targets = [
+    {
+      "__address__" = "api:8000",
+      "entorno" = "local",
+    },
+  ]
+
   metrics_path    = "/metrics"
   scrape_interval = "15s"
   forward_to      = [prometheus.remote_write.grafana.receiver]
 }
-
 prometheus.remote_write "grafana" {
   endpoint {
     url = sys.env("PROMETHEUS_REMOTE_WRITE_URL")
@@ -62,4 +67,20 @@ loki.write "grafana" {
       password = sys.env("LOKI_TOKEN")
     }
   }
+}
+
+prometheus.scrape "produccion" {
+  targets = [
+    {
+      "__address__" = "dias-sin-incidentes.onrender.com",
+      "entorno" = "production",
+    },
+  ]
+
+  scheme          = "https"
+  metrics_path    = "/metrics"
+  scrape_interval = "60s"
+  scrape_timeout  = "55s"
+
+  forward_to = [prometheus.remote_write.grafana.receiver]
 }
