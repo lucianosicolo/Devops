@@ -12,6 +12,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --no-compile -r requirements.txt
 
 FROM python:3.12-slim AS runtime
+ARG APP_VERSION=0.0.0
+ENV APP_VERSION=${APP_VERSION}
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
