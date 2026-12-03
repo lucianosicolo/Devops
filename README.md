@@ -224,3 +224,52 @@ variables de entorno y GitHub Secrets, y no se incluyen en el repositorio.
 ## Validación de integración continua
 
 Cada actualización del Pull Request ejecuta automáticamente los controles de calidad, las pruebas unitarias y la construcción de la imagen Docker.
+
+
+## Correcciones finales - v1.2.2
+
+### Optimización de Docker
+
+- Construcción mediante multi-stage build.
+- Imagen base Python 3.12-slim.
+- Instalación de dependencias sin caché ni compilación de bytecode.
+- Reducción de dependencias innecesarias.
+- Ejecución mediante usuario non-root.
+- Healthcheck integrado.
+- Tamaño del contenido de la imagen: 50,3 MB.
+- Espacio de almacenamiento local: 209 MB.
+
+### Workflows modulares
+
+Se implementaron tres workflows:
+
+- ci.yml: lint, tests y validación de Docker.
+- docker-build.yml: workflow reutilizable mediante workflow_call.
+- release.yml: validación SemVer, publicación en Docker Hub y despliegue en Render.
+
+El workflow docker-build.yml se reutiliza tanto en CI como en Release, evitando duplicación de código.
+
+### Despliegue en producción
+
+La publicación se inicia mediante un tag SemVer.
+GitHub Actions construye la imagen, la publica en Docker Hub y activa el Deploy Hook de Render.
+
+Versión validada: v1.2.2.
+
+- API: https://dias-sin-incidentes.onrender.com
+- Healthcheck: https://dias-sin-incidentes.onrender.com/health
+- Swagger: https://dias-sin-incidentes.onrender.com/docs
+- Docker Hub: https://hub.docker.com/r/lucianosicolo/dias-sin-incidentes
+
+### Observabilidad
+
+Grafana Alloy recolecta métricas y logs de la API ejecutada mediante Docker Compose y los envía a Grafana Cloud.
+
+El dashboard contempla las cuatro Golden Signals:
+
+- Tráfico: solicitudes HTTP por minuto.
+- Latencia: percentiles p50 y p95.
+- Errores: respuestas HTTP 4xx y 5xx.
+- Saturación: consumo de memoria residente del proceso como indicador de utilización de recursos.
+
+También se validaron los logs estructurados en JSON y la generación de errores HTTP 500 mediante el endpoint de caos en el entorno local.
